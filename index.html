@@ -130,6 +130,7 @@
         name: site.name || 'My Site',
         client: site.client || '',
         address: site.address || '',
+        notes: site.notes || '',
         createdDate: site.createdDate || new Date().toISOString().split('T')[0],
         rates: site.rates && Object.keys(site.rates).length ? site.rates : { ...INITIAL_FALLBACK_RATES },
         advancePayments: Array.isArray(site.advancePayments) ? site.advancePayments : (site.advancePaid ? [{ id: Date.now(), date: site.createdDate || new Date().toISOString().split('T')[0], amount: site.advancePaid, note: 'Initial Advance' }] : []),
@@ -163,6 +164,7 @@
             name: 'My Site',
             client: '',
             address: '',
+            notes: '',
             createdDate: new Date().toISOString().split('T')[0],
             rates: { ...INITIAL_FALLBACK_RATES },
             advancePayments: [],
@@ -300,6 +302,7 @@
           name: newSiteData.name,
           client: newSiteData.client || 'Client',
           address: newSiteData.address || '',
+          notes: '',
           createdDate: new Date().toISOString().split('T')[0],
           rates: { ...INITIAL_FALLBACK_RATES },
           advancePayments: [],
@@ -938,7 +941,7 @@
                   onChange={(e) => setCurrentSiteId(e.target.value)}
                   className="bg-slate-800 border border-slate-700 text-amber-400 font-medium px-3 py-1.5 rounded-lg text-sm"
                 >
-                  {sites.map(s => <option key={s.id} value={s.id}>{s.name} ({s.client})</option>)}
+                  {sites.map(s => <option key={s.id} value={s.id}>{s.client ? `${s.name} (${s.client})` : s.name}</option>)}
                 </select>
 
                 <button onClick={() => setIsNewSiteModalOpen(true)} className="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-3 py-1.5 rounded-lg text-xs">
@@ -1713,6 +1716,11 @@
                   </div>
                 </div>
 
+                <div className="no-print bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">📝 Notes / Terms (estimate par print hoga)</label>
+                  <textarea value={currentSite.notes || ''} onChange={(e) => { const val = e.target.value; setSites(prev => prev.map(s => s.id === currentSite.id ? {...s, notes: val} : s)); }} rows="2" placeholder="e.g. Payment kaam pura hone par. Material client ka hoga." className="w-full text-xs border border-slate-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+                </div>
+
                 <div className="flex justify-between items-center gap-2 no-print flex-wrap bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
                   <div className="flex items-center space-x-2">
                     <span className="text-xs font-bold text-slate-700">🎨 Choose Template:</span>
@@ -1846,6 +1854,18 @@
                         <div className="flex justify-between text-slate-700 text-[10px]"><span>TOTAL ADVANCE RECEIVED:</span><span className="font-bold">₹{totals.totalAdvance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span></div>
                         <div className="flex justify-between pt-1 border-t border-slate-300 text-xs font-black text-emerald-800"><span>BALANCE DUE:</span><span className="text-sm font-black">₹{totals.balanceDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span></div>
                         <p className="text-[9px] text-slate-600 italic">Balance in words: {amountInWords(totals.balanceDue)}</p>
+                      </div>
+
+                      {currentSite.notes && (
+                        <div className="border border-slate-300 rounded p-2 bg-white item-row">
+                          <h3 className="text-[9px] font-black uppercase text-slate-800 tracking-wider">Notes / Terms</h3>
+                          <p className="text-[9px] text-slate-700 whitespace-pre-wrap">{currentSite.notes}</p>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-8 pt-8 pb-2 text-[9px] font-bold text-slate-800 item-row">
+                        <div className="border-t border-slate-400 pt-1">Client Signature</div>
+                        <div className="border-t border-slate-400 pt-1 text-right">For Shukla Marble Works</div>
                       </div>
                     </div>
                   </div>
