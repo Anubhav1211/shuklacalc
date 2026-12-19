@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Multi-Site Marble & Tile Rate Calculator</title>
+  <title>Shukla Marble Calculator — Marble & Tile Estimate</title>
+  <meta name="description" content="Shukla Marble Calculator: site-wise marble, granite aur tile fitting measurements, rate card, advances aur printable estimate.">
+  <meta name="theme-color" content="#0f172a">
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -40,6 +42,17 @@
       }
 
       a[href]:after { content: none !important; }
+      .overflow-x-auto { overflow: visible !important; }
+      table { min-width: 0 !important; width: 100% !important; }
+      thead { display: table-header-group; }
+      input { border: none !important; }
+    }
+    button, input, select, textarea { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 3px solid #f59e0b; outline-offset: 2px;
+    }
+    @media (pointer: coarse) {
+      button { min-height: 36px; }
     }
     @media screen {
       .printable-area { background: white; }
@@ -90,6 +103,49 @@
       }
     }
 
+    function amountInWords(amount) {
+      const num = Math.round(Math.abs(parseFloat(amount) || 0));
+      if (num === 0) return 'Rupees Zero Only';
+      const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const twoDigits = (n) => n < 20 ? ones[n] : (tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : ''));
+      const threeDigits = (n) => (Math.floor(n / 100) ? ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' : '') : '') + (n % 100 ? twoDigits(n % 100) : '');
+      const parts = [];
+      const crore = Math.floor(num / 10000000);
+      const lakh = Math.floor((num % 10000000) / 100000);
+      const thousand = Math.floor((num % 100000) / 1000);
+      const rest = num % 1000;
+      if (crore) parts.push(twoDigits(crore) + ' Crore');
+      if (lakh) parts.push(twoDigits(lakh) + ' Lakh');
+      if (thousand) parts.push(twoDigits(thousand) + ' Thousand');
+      if (rest) parts.push(threeDigits(rest));
+      return 'Rupees ' + parts.join(' ') + ' Only';
+    }
+
+    function normalizeSites(parsed) {
+      if (!Array.isArray(parsed) || parsed.length === 0) return null;
+      return parsed.map(site => ({
+        ...site,
+        id: site.id || ('site_' + Math.random().toString(36).slice(2, 10)),
+        name: site.name || 'My Site',
+        client: site.client || '',
+        address: site.address || '',
+        createdDate: site.createdDate || new Date().toISOString().split('T')[0],
+        rates: site.rates && Object.keys(site.rates).length ? site.rates : { ...INITIAL_FALLBACK_RATES },
+        advancePayments: Array.isArray(site.advancePayments) ? site.advancePayments : (site.advancePaid ? [{ id: Date.now(), date: site.createdDate || new Date().toISOString().split('T')[0], amount: site.advancePaid, note: 'Initial Advance' }] : []),
+        sectionAlignments: site.sectionAlignments || {},
+        items: (Array.isArray(site.items) ? site.items : []).map(item => ({
+          ...item,
+          section: item.section || 'General',
+          subHeading: item.subHeading || 'Main Work',
+          subSubHeading: item.subSubHeading || '',
+          item: item.item || '',
+          qty: parseFloat(item.qty) || 0,
+          unitType: item.unitType === 'rft' ? 'rft' : 'sqft',
+        }))
+      }));
+    }
+
     function App() {
       const formRef = useRef(null);
 
@@ -97,30 +153,17 @@
         const saved = localStorage.getItem('calc_sites');
         if (saved) {
           try { 
-            const parsed = JSON.parse(saved);
-            if (parsed && parsed.length > 0) {
-              return parsed.map(s => ({
-                ...s,
-                rates: s.rates || { ...INITIAL_FALLBACK_RATES },
-                advancePayments: Array.isArray(s.advancePayments) ? s.advancePayments : (s.advancePaid ? [{ id: Date.now(), date: s.createdDate || new Date().toISOString().split('T')[0], amount: s.advancePaid, note: 'Initial Advance' }] : []),
-                sectionAlignments: s.sectionAlignments || {},
-                items: (s.items || []).map(item => ({
-                  ...item,
-                  section: item.section || 'General',
-                  subHeading: item.subHeading || 'Main Work',
-                  subSubHeading: item.subSubHeading || '',
-                }))
-              }));
-            }
+            const normalized = normalizeSites(JSON.parse(saved));
+            if (normalized) return normalized;
           } catch (e) {}
         }
         return [
           {
             id: 'site_' + Date.now(),
-            name: '96/97',
-            client: 'Pankaj Gupta',
-            address: 'Site Address',
-            createdDate: '2026-10-30',
+            name: 'My Site',
+            client: '',
+            address: '',
+            createdDate: new Date().toISOString().split('T')[0],
             rates: { ...INITIAL_FALLBACK_RATES },
             advancePayments: [],
             sectionAlignments: {},
@@ -141,12 +184,12 @@
       const [newItem, setNewItem] = useState({
         section: 'GROUND FLOOR',
         subHeading: 'LOBBY',
-        subSubHeading: 'Lobby',
-        item: 'Italian floor',
+        subSubHeading: '',
+        item: '',
         category: 'Italian Floor',
         unitType: 'sqft',
         multiplier: '1',
-        dimRows: [{ lFt: '20', lIn: '6', wFt: '11', wIn: '0' }]
+        dimRows: [{ lFt: '', lIn: '', wFt: '', wIn: '' }]
       });
 
       const [newAdvance, setNewAdvance] = useState({
@@ -156,6 +199,8 @@
       });
 
       const [pendingEntryModal, setPendingEntryModal] = useState(null);
+      const [confirmModal, setConfirmModal] = useState(null);
+      const askConfirm = (message, onConfirm) => setConfirmModal({ message, onConfirm });
       const [editingItemId, setEditingItemId] = useState(null);
       const [editFormData, setEditFormData] = useState({});
 
@@ -173,7 +218,7 @@
 
       useEffect(() => {
         if (sites && sites.length > 0) {
-          localStorage.setItem('calc_sites', JSON.stringify(sites));
+          try { localStorage.setItem('calc_sites', JSON.stringify(sites)); } catch (e) { console.warn('Data save nahi ho paya:', e); }
         }
       }, [sites]);
 
@@ -231,11 +276,12 @@
           fileReader.readAsText(e.target.files[0], "UTF-8");
           fileReader.onload = event => {
             try {
-              const parsed = JSON.parse(event.target.result);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                setSites(parsed);
-                setCurrentSiteId(parsed[0].id);
-                alert("Backup successfully restore ho gaya hai!");
+              const normalized = normalizeSites(JSON.parse(event.target.result));
+              if (normalized) {
+                askConfirm('Backup restore karne se abhi ka data backup wale data se badal jayega. Kya aap sure hain?', () => {
+                  setSites(normalized);
+                  setCurrentSiteId(normalized[0].id);
+                });
               } else {
                 alert("Invalid backup file format!");
               }
@@ -271,11 +317,11 @@
           alert("Aap saari sites delete nahi kar sakte.");
           return;
         }
-        if (window.confirm(`⚠️ CONFIRM DELETE:\n\nKya aap "${currentSite.name}" ko permanently delete karna chahte hain?`)) {
+        askConfirm(`Kya aap "${currentSite.name}" ko permanently delete karna chahte hain? Ye wapas nahi aayega.`, () => {
           const remainingSites = sites.filter(s => s.id !== currentSite.id);
           setSites(remainingSites);
           setCurrentSiteId(remainingSites[0].id);
-        }
+        });
       };
 
       const handleAddAdvancePayment = (e) => {
@@ -306,7 +352,7 @@
       };
 
       const handleDeleteAdvancePayment = (paymentId) => {
-        if (window.confirm("Kya aap is payment entry ko delete karna chahte hain?")) {
+        askConfirm("Kya aap is payment entry ko delete karna chahte hain?", () => {
           setSites(prev => prev.map(s => {
             if (s.id === currentSite.id) {
               const list = Array.isArray(s.advancePayments) ? s.advancePayments : [];
@@ -314,7 +360,7 @@
             }
             return s;
           }));
-        }
+        });
       };
 
       const handleRenameSection = (oldSectionName) => {
@@ -412,7 +458,7 @@
       };
 
       const handleDeleteEntireSection = (secName) => {
-        if (window.confirm(`⚠️ CONFIRM DELETE:\n\nKya aap pure SECTION "${secName}" ko uske saare items ke saath DELETE karna chahte hain?`)) {
+        askConfirm(`Kya aap pure SECTION "${secName}" ko uske saare items ke saath DELETE karna chahte hain?`, () => {
           setSites(prev => prev.map(s => {
             if (s.id === currentSite.id) {
               const updatedAligns = { ...(s.sectionAlignments || {}) };
@@ -425,11 +471,11 @@
             }
             return s;
           }));
-        }
+        });
       };
 
       const handleDeleteEntireSubHeading = (secName, subName) => {
-        if (window.confirm(`⚠️ CONFIRM DELETE:\n\nKya aap SUB-HEADING "${subName}" ko uske saare items ke saath DELETE karna chahte hain?`)) {
+        askConfirm(`Kya aap SUB-HEADING "${subName}" ko uske saare items ke saath DELETE karna chahte hain?`, () => {
           setSites(prev => prev.map(s => {
             if (s.id === currentSite.id) {
               return {
@@ -439,7 +485,7 @@
             }
             return s;
           }));
-        }
+        });
       };
 
       const handleQuickAddForSubheading = (secName, subName) => {
@@ -657,14 +703,14 @@
       };
 
       const handleDeleteItem = (itemId) => {
-        if (window.confirm("⚠️ CONFIRM DELETE:\n\nKya aap is single entry/row ko DELETE karna chahte hain?")) {
+        askConfirm("Kya aap is entry/row ko DELETE karna chahte hain?", () => {
           setSites(prev => prev.map(s => {
             if (s.id === currentSite.id) {
               return { ...s, items: s.items.filter(i => i.id !== itemId) };
             }
             return s;
           }));
-        }
+        });
       };
 
       const handleStartEditItem = (item) => {
@@ -731,7 +777,7 @@
       };
 
       const handleDeleteCategory = (categoryName) => {
-        if (window.confirm(`⚠️ CONFIRM DELETE:\n\nKya aap "${categoryName}" category ko DELETE karna chahte hain?`)) {
+        askConfirm(`Kya aap "${categoryName}" category ko DELETE karna chahte hain? Is category ki entries ka rate 0 ho jayega.`, () => {
           setSites(prev => prev.map(s => {
             if (s.id === currentSite.id) {
               const updatedRates = { ...s.rates };
@@ -740,7 +786,7 @@
             }
             return s;
           }));
-        }
+        });
       };
 
       const filteredItems = useMemo(() => {
@@ -933,7 +979,7 @@
           {/* MAIN CONTENT */}
           <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 space-y-6">
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 no-print">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 no-print">
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                   <p className="text-xs text-slate-500 font-medium">Total Area</p>
@@ -1083,7 +1129,7 @@
                           )}
                           <div className="col-span-1 text-right">
                             {newItem.dimRows.length > 1 && (
-                              <button type="button" onClick={() => handleRemoveDimRow(index)} className="text-rose-500 font-bold px-1 text-xs">✕</button>
+                              <button type="button" onClick={() => handleRemoveDimRow(index)} aria-label="Ye dimension row hatayein" title="Dimension row hatayein" className="text-rose-500 font-bold px-2 text-xs">✕</button>
                             )}
                           </div>
                         </div>
@@ -1099,6 +1145,13 @@
                 </div>
 
                 <div className="space-y-6">
+                  {filteredItems.length === 0 && (
+                    <div className="bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+                      <p className="text-2xl" aria-hidden="true">📐</p>
+                      <p className="font-bold text-slate-700 text-sm">{currentSite.items.length === 0 ? 'Abhi koi measurement entry nahi hai' : 'Is search/filter mein koi entry nahi mili'}</p>
+                      <p className="text-xs text-slate-500">{currentSite.items.length === 0 ? 'Upar wale form se pehli entry add karein — section, item aur dimensions bharkar Verify & Add Entry dabayein.' : 'Search ya category filter badal kar dekhein.'}</p>
+                    </div>
+                  )}
                   {Object.entries(groupedData).map(([sectionName, sectionData]) => {
                     const secAlign = (currentSite.sectionAlignments || {})[sectionName] || 'left';
 
@@ -1254,7 +1307,8 @@
                               </div>
                             </div>
 
-                            <table className="w-full text-left text-xs border-collapse">
+                            <div className="overflow-x-auto">
+                            <table className="w-full min-w-[640px] text-left text-xs border-collapse">
                               <thead>
                                 <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
                                   <th className="p-2.5 font-bold text-black">Sub-Sub</th>
@@ -1393,6 +1447,7 @@
                                 })}
                               </tbody>
                             </table>
+                            </div>
 
                             <div className="bg-emerald-50/60 px-4 py-2 border-t border-slate-200 text-xs font-bold text-slate-800 flex justify-between items-center">
                               <span className="text-emerald-800">📌 Sub-Total for "{subName}":</span>
@@ -1466,7 +1521,7 @@
                               onChange={(e) => handleRateChange(category, e.target.value)}
                               className="w-16 text-xs font-bold border border-slate-300 rounded p-1 text-right bg-white"
                             />
-                            <button onClick={() => handleDeleteCategory(category)} className="text-rose-500 text-xs px-1">✕</button>
+                            <button onClick={() => handleDeleteCategory(category)} aria-label={`${category} category delete karein`} title="Category delete karein" className="text-rose-500 text-xs px-2">✕</button>
                           </div>
                         </div>
                       );
@@ -1546,7 +1601,7 @@
                               <td className="p-2.5 text-slate-700">{p.note}</td>
                               <td className="p-2.5 text-right font-bold text-emerald-600">₹{parseFloat(p.amount).toLocaleString('en-IN')}</td>
                               <td className="p-2.5 text-center">
-                                <button onClick={() => handleDeleteAdvancePayment(p.id)} className="text-rose-500 font-bold hover:bg-rose-50 px-2 py-1 rounded">✕</button>
+                                <button onClick={() => handleDeleteAdvancePayment(p.id)} aria-label="Advance payment delete karein" title="Payment delete karein" className="text-rose-500 font-bold hover:bg-rose-50 px-2 py-1 rounded">✕</button>
                               </td>
                             </tr>
                           ))
@@ -1583,6 +1638,9 @@
                             </tr>
                           );
                         })}
+                        {Object.keys(totals.byCategory).length === 0 && (
+                          <tr><td colSpan="5" className="p-4 text-center text-slate-400">Abhi koi entry nahi hai — measurements add karte hi category-wise hisaab yahan dikhega.</td></tr>
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -1670,13 +1728,13 @@
                     </select>
                   </div>
                   <div className="text-xs text-emerald-600 font-bold">
-                    ✓ Compact Continuous Flow Active.
+                    ✓ {selectedTemplate === 'classic' ? 'Classic Corporate' : selectedTemplate === 'modern_exec' ? 'Modern Executive Pro' : selectedTemplate === 'royal_gold' ? 'Royal Gold Luxury' : 'Compact Continuous Flow'} Active.
                   </div>
                 </div>
 
-                {/* TEMPLATE: IMAGE STYLE PRO (CONTINUOUS FLOW) */}
-                {selectedTemplate === 'image_style_pro' && (
-                  <div className="bg-white p-3 rounded-xl border border-slate-400 shadow-lg space-y-2 printable-area font-sans text-xs">
+                {/* ESTIMATE PREVIEW — all templates render the same estimate with different themes */}
+                {(
+                  <div className={`p-3 rounded-xl shadow-lg space-y-2 printable-area font-sans text-xs ${selectedTemplate === 'classic' ? 'bg-white border-2 border-blue-900' : selectedTemplate === 'modern_exec' ? 'bg-slate-50 border border-slate-300' : selectedTemplate === 'royal_gold' ? 'bg-amber-50 border-2 border-amber-500' : 'bg-white border border-slate-400'}`}>
                     
                     <div className="border-b-2 border-slate-900 pb-1.5 space-y-1">
                       <div className="flex justify-between items-start">
@@ -1685,7 +1743,7 @@
                           <p contentEditable={true} suppressContentEditableWarning={true} className="text-[8px] font-bold text-amber-600 uppercase tracking-widest">PREMIUM ITALIAN MARBLE, GRANITE & TILE FITTING SPECIALIST</p>
                         </div>
                         <div className="text-right">
-                          <span className="bg-slate-900 text-amber-400 font-black text-[8px] px-2 py-0.5 rounded">ESTIMATE / BILL</span>
+                          <span className="bg-slate-900 text-amber-400 font-black text-[8px] px-2 py-0.5 rounded whitespace-nowrap inline-block">ESTIMATE / BILL</span>
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-[9px] pt-1 text-slate-800 font-semibold border-t border-slate-200">
@@ -1701,6 +1759,9 @@
 
                     <div style={dynamicContentScaleStyle} className="space-y-1.5 transition-all duration-75">
                       <div className="space-y-1.5">
+                        {currentSite.items.length === 0 && (
+                          <div className="border border-dashed border-slate-300 rounded p-6 text-center text-slate-500 text-[11px]">Abhi koi measurement entry nahi hai. Measurements tab se entry add karein, estimate yahan apne aap ban jayega.</div>
+                        )}
                         {Object.entries(groupedData).map(([sectionName, sectionData]) => (
                           <div key={sectionName} className="border border-slate-300 rounded overflow-hidden section-block bg-white">
                             
@@ -1716,7 +1777,8 @@
                                   <span>Sub-Heading: {subName}</span>
                                 </div>
                                 
-                                <table className="w-full text-left text-xs border-collapse">
+                                <div className="overflow-x-auto">
+                                <table className="w-full min-w-[520px] text-left text-xs border-collapse">
                                   <thead>
                                     <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold text-[9px]">
                                       <th className="p-1">Sub-Sub</th>
@@ -1743,6 +1805,7 @@
                                     })}
                                   </tbody>
                                 </table>
+                                </div>
 
                                 <div className="bg-slate-50 px-2.5 py-0.5 border-t border-slate-200 text-[9px] font-bold text-slate-800 flex justify-between">
                                   <span>Sub-Total for "{subName}":</span>
@@ -1782,6 +1845,7 @@
                         <div className="flex justify-between font-bold text-[11px]"><span>GRAND TOTAL ESTIMATE:</span><span className="text-xs font-black">₹{totals.cost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span></div>
                         <div className="flex justify-between text-slate-700 text-[10px]"><span>TOTAL ADVANCE RECEIVED:</span><span className="font-bold">₹{totals.totalAdvance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span></div>
                         <div className="flex justify-between pt-1 border-t border-slate-300 text-xs font-black text-emerald-800"><span>BALANCE DUE:</span><span className="text-sm font-black">₹{totals.balanceDue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span></div>
+                        <p className="text-[9px] text-slate-600 italic">Balance in words: {amountInWords(totals.balanceDue)}</p>
                       </div>
                     </div>
                   </div>
@@ -1791,6 +1855,20 @@
             )}
 
           </main>
+
+          {/* IN-PAGE CONFIRM MODAL */}
+          {confirmModal && (
+            <div className="fixed inset-0 bg-slate-900/70 flex items-center justify-center p-4 z-[60] no-print" role="dialog" aria-modal="true" aria-label="Confirm karein">
+              <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4">
+                <h3 className="font-extrabold text-base text-slate-900">⚠️ Confirm karein</h3>
+                <p className="text-sm text-slate-700">{confirmModal.message}</p>
+                <div className="flex gap-3 justify-end">
+                  <button type="button" onClick={() => setConfirmModal(null)} className="px-4 py-2 rounded-lg border border-slate-300 font-bold text-sm">Cancel</button>
+                  <button type="button" autoFocus onClick={() => { const action = confirmModal.onConfirm; setConfirmModal(null); if (action) action(); }} className="px-4 py-2 rounded-lg bg-rose-600 text-white font-bold text-sm">Haan, kar do</button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* VERIFY & CONFIRM ENTRY POPUP MODAL */}
           {pendingEntryModal && (
@@ -1869,7 +1947,7 @@
                     <label className="block text-xs font-medium text-slate-600 mb-1">Site / Project Name</label>
                     <input 
                       type="text" 
-                      placeholder="e.g. 96/97"
+                      placeholder="e.g. Site 1"
                       value={newSiteData.name}
                       onChange={e => setNewSiteData({...newSiteData, name: e.target.value})}
                       className="w-full text-sm border border-slate-300 rounded-lg p-2"
@@ -1880,7 +1958,7 @@
                     <label className="block text-xs font-medium text-slate-600 mb-1">Client Name</label>
                     <input 
                       type="text" 
-                      placeholder="e.g. Pankaj Gupta"
+                      placeholder="Client ka naam"
                       value={newSiteData.client}
                       onChange={e => setNewSiteData({...newSiteData, client: e.target.value})}
                       className="w-full text-sm border border-slate-300 rounded-lg p-2"
